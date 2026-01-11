@@ -31,6 +31,7 @@ abstract final class PiliScheme {
   static StreamSubscription? listener;
   static final uriDigitRegExp = RegExp(r'/(\d+)');
   static final _prefixRegex = RegExp(r'^\S+://');
+  static bool _initialLinkHandled = false;
 
   static void init() {
     // Register our protocol only on Windows platform
@@ -38,7 +39,28 @@ abstract final class PiliScheme {
     appLinks = AppLinks();
 
     listener?.cancel();
-    listener = appLinks.uriLinkStream.listen(routePush);
+    listener = appLinks.uriLinkStream.listen((uri) {
+      // Mark initial link as handled to avoid duplicate processing
+      _initialLinkHandled = true;
+      routePush(uri);
+    });
+    
+    // Handle initial link when app is launched from a deep link
+    // Use a small delay to ensure app navigation is ready
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!_initialLinkHandled) {
+        appLinks.getInitialLink().then((uri) {
+          if (uri != null) {
+            _initialLinkHandled = true;
+            routePush(uri);
+          }
+        }).catchError((err) {
+          if (kDebugMode) {
+            debugPrint('Failed to get initial link: $err');
+          }
+        });
+      }
+    });
   }
 
   static Future<bool> routePushFromUrl(
