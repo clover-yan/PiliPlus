@@ -39,6 +39,17 @@ abstract final class PiliScheme {
 
     listener?.cancel();
     listener = appLinks.uriLinkStream.listen(routePush);
+    
+    // Handle initial link when app is launched from a deep link
+    appLinks.getInitialLink().then((uri) {
+      if (uri != null) {
+        routePush(uri);
+      }
+    }).catchError((err) {
+      if (kDebugMode) {
+        debugPrint('Failed to get initial link: $err');
+      }
+    });
   }
 
   static Future<bool> routePushFromUrl(
